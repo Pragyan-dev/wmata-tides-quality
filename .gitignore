@@ -27,3 +27,9 @@ dbt_project/.user.yml
 orchestration/dagster_home/*
 !orchestration/dagster_home/dagster.yaml
 .tmp_dagster_home_*/
+brag-output*/
+
+# Private or generated, never published
+output/
+tmp/
+web_dashboard/.openai/

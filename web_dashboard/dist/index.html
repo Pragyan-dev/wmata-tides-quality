@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore how data quality affects measured on-time performance for WMATA buses.">
+  <meta name="theme-color" content="#172b42">
+  <title>WMATA Bus Reliability Dashboard</title>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script defer src="snapshot.js?v=6"></script>
+  <script defer src="basemap.js"></script>
+  <script defer src="street-map.js"></script>
+  <script defer src="map-navigation.js?v=6"></script>
+  <script defer src="dashboard.js?v=7"></script>
+</head>
+<body>
+  <a class="skip" href="#dashboard">Skip to dashboard</a>
+  <header class="top">
+    <div class="wrap masthead">
+      <a class="brand" href="#" aria-label="WMATA Bus Reliability home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="3" width="16" height="16" rx="3"/><path d="M4 12h16M7 19v2m10-2v2M8 15.5h.5m7 0h.5M9 6h6"/>
+        </svg>
+        WMATA Bus Reliability
+      </a>
+      <a class="source-link" href="https://github.com/Pragyan-dev/wmata-tides-quality">Project on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <div class="intro">
+    <div class="wrap intro-inner">
+      <div>
+        <p class="overline">Washington, DC region</p>
+        <h1>Metrobus performance</h1>
+        <p class="intro-note">How does the quality of the public bus feed affect measured on-time performance?</p>
+      </div>
+      <div class="window">
+        <span class="overline">Data collected</span>
+        <strong><time id="data-date" datetime="2026-11-06">November 6, 2026</time></strong>
+        <span id="data-window">11:00–14:00 ET</span>
+      </div>
+    </div>
+    <nav class="wrap section-nav" aria-label="Dashboard sections">
+      <a href="#dashboard">Overview</a>
+      <a href="#stops">Stop map</a>
+      <a href="#schedule">Schedule adherence</a>
+      <a href="#headways">Bus spacing</a>
+      <a href="#quality">Data quality</a>
+      <a href="#method">Methodology</a>
+    </nav>
+  </div>
+
+  <main class="wrap" id="dashboard">
+    <div class="controls" aria-label="Dashboard filters" role="group">
+      <label for="route">Bus route <select id="route"><option value="">All routes</option></select></label>
+      <fieldset>
+        <legend>Quality filter</legend>
+        <label><input type="radio" name="level" value="0">Loose</label>
+        <label><input type="radio" name="level" value="1" checked>Moderate</label>
+        <label><input type="radio" name="level" value="2">Strict</label>
+      </fieldset>
+    </div>
+
+    <div id="kpis" class="kpis" aria-label="Schedule performance summary" role="group" aria-live="polite"></div>
+
+    <div class="workbench">
+      <section id="stops" class="panel map-panel" aria-labelledby="stops-title">
+        <div class="panel-heading">
+          <div><h2 id="stops-title">Route and stop map</h2><p>Choose a route to see its scheduled path. Select a stop for its on-time rate. Larger dots have more eligible observations.</p></div>
+          <span class="map-count" id="map-count"></span>
+        </div>
+        <div class="map-tools" role="group" aria-label="Map controls">
+          <button id="map-zoom-in" class="map-zoom" type="button" aria-label="Zoom in">+</button>
+          <button id="map-zoom-out" class="map-zoom" type="button" aria-label="Zoom out">−</button>
+          <button id="map-fit" type="button" disabled>Fit route</button>
+          <button id="map-reset" type="button">Full region</button>
+        </div>
+        <div class="map-viewport">
+          <div id="stop-map" tabindex="0" role="group" aria-label="Interactive stop map" aria-describedby="map-help"></div>
+          <a class="map-credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+        </div>
+        <p id="map-status" class="map-help" role="status" hidden>Some street map tiles could not load.</p>
+        <div class="map-footer">
+          <div class="legend"><span id="map-route-legend" class="route-swatch" hidden></span><span class="on-time">At least 75% on time</span><span class="late">Below 75% on time</span></div>
+        </div>
+        <p id="map-help" class="map-help">Zoom with + and −, then drag or use the arrow keys to pan.</p>
+      </section>
+
+      <div class="inspector">
+        <section id="quality" class="panel quality-panel" aria-labelledby="quality-title">
+          <div class="panel-heading">
+            <div><h2 id="quality-title">Impact of quality filters</h2><p>Eligible timepoints and on-time rates for each filter.</p></div>
+          </div>
+          <div id="sensitivity"></div>
+          <p class="callout" id="quality-insight" aria-live="polite"></p>
+          <details>
+            <summary>How the filters work</summary>
+            <p>Loose keeps every inferred event. Moderate requires gaps of at most 120 seconds, at most 20% off-route pings, and at least 10 on-route pings. Strict also requires complete trips inside the window, shorter gaps, shape-based times, and no flagged speed, stale ping, or coverage issues.</p>
+          </details>
+          <a class="panel-link" href="#quality-checks">View data quality checks ↓</a>
+        </section>
+
+        <section class="panel stop-panel" aria-labelledby="stop-detail-title">
+          <div class="panel-heading"><div><h2 id="stop-detail-title">Stop details</h2><p id="stop-detail" aria-live="polite">Choose a stop on the map or from the list.</p></div></div>
+          <label class="stop-control" for="stop">Timepoint stop <select id="stop"><option value="">Choose a stop</option></select></label>
+          <details>
+            <summary>Stops with the most observations</summary>
+            <div id="stop-table"></div>
+          </details>
+        </section>
+      </div>
+    </div>
+
+    <section id="schedule" class="report-section" aria-labelledby="performance-title">
+      <div class="section-head"><h2 id="performance-title">Schedule adherence</h2><p>Measured at scheduled timepoints.</p></div>
+      <div class="panels">
+        <article class="panel">
+          <div class="panel-heading"><div><h3>On time by scheduled hour</h3><p>Hours at the collection boundaries have fewer observations.</p></div></div>
+          <div id="hour-chart"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h3>Schedule outcomes by route</h3><p>Up to eight routes with the most eligible observations.</p></div></div>
+          <div id="route-chart"></div>
+          <div class="legend"><span class="on-time">On time</span><span class="early">Early</span><span class="late">Late</span></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="headways" class="report-section" aria-labelledby="headway-title">
+      <div class="section-head"><h2 id="headway-title">Spacing between buses</h2><p id="headway-scope"></p></div>
+      <p class="headway-intro">A <strong>headway</strong> is the time between bus departures. We compare buses scheduled one after the other at the same stop, on the same route, and in the same direction.</p>
+      <div id="headway-kpis" class="kpis headway-kpis" aria-live="polite"></div>
+      <details class="headway-notes">
+        <summary>How the spacing metrics work</summary>
+        <p>For frequent service, the limit is the scheduled gap plus 15%, rounded up to the next whole minute. A gap can be short enough to count as bunching and still be below the limit.</p>
+        <p>To get the typical gap, we divide each measured gap by its scheduled gap and take the middle result.</p>
+      </details>
+      <article id="headway-comparison" class="panel">
+        <div class="panel-heading"><div><h3>Which routes bunch more often?</h3><p>Each dot is one route. Higher dots show more bunching. Dots farther right have more measured gaps.</p></div></div>
+        <div id="scatter"></div>
+        <p id="scatter-detail" class="chart-detail" aria-live="polite"></p>
+      </article>
+    </section>
+
+    <section id="quality-checks" class="report-section" aria-labelledby="checks-title">
+      <div class="section-head"><h2 id="checks-title">Data quality checks</h2><p>Counts and rates use the denominator for each check.</p></div>
+      <div class="panel checks-panel">
+        <div class="panel-heading"><div><h3>Most frequently flagged checks</h3><p>Checks are ranked by the share of observations flagged.</p></div></div>
+        <div id="check-table"></div>
+      </div>
+    </section>
+
+    <section id="method" class="report-section method" aria-labelledby="method-title">
+      <div class="section-head"><h2 id="method-title">Methodology and limitations</h2></div>
+      <div class="method-grid">
+        <div><h3>From pings to events</h3><p>The pipeline converts WMATA GTFS-Realtime observations to TIDES tables. It projects vehicle locations onto route shapes and interpolates stop events between pings.</p></div>
+        <div><h3>Schedule adherence</h3><p>Timepoint departures count as on time from 2 minutes early to 7 minutes late. The last timepoint uses arrival, with a 7-minute late bound. Coverage is the share of represented timepoints with an inferred event.</p></div>
+        <div><h3>What the feed misses</h3><p>A public real-time feed is a stand-in for an agency's internal AVL data, which is what TIDES is designed for. Missing pings, GPS drift and the collection boundaries can affect the estimates.</p></div>
+        <div><h3>Spacing between buses</h3><p>Bunching means a gap under 2 minutes between consecutive scheduled buses at the same route, direction and timepoint, including overtaking. Frequent service has scheduled gaps of 12 minutes or less.</p></div>
+      </div>
+      <div class="method-links">
+        <a href="https://github.com/Pragyan-dev/wmata-tides-quality/blob/main/docs/METHODOLOGY.md">Full methodology ↗</a>
+        <a href="https://github.com/Pragyan-dev/wmata-tides-quality/blob/main/docs/DATA_QUALITY.md">Quality rules ↗</a>
+        <a href="https://github.com/TIDES-transit/TIDES">TIDES schemas ↗</a>
+        <a href="https://github.com/evansiroky/gtfs-rt-to-tides">Prior work ↗</a>
+      </div>
+    </section>
+    <noscript>This dashboard needs JavaScript to display the snapshot and filters.</noscript>
+  </main>
+  <footer class="wrap footer"><span>WMATA Bus Reliability</span><span>Data from WMATA public GTFS and GTFS-Realtime</span></footer>
+</body>
+</html>

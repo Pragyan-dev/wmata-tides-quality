@@ -1,0 +1,15 @@
+[Unit]
+Description=WMATA bus feed collector
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/home/azureuser/wmata/data
+
+[Service]
+User=azureuser
+WorkingDirectory=/home/azureuser/wmata
+ExecStart=/home/azureuser/wmata/.venv/bin/python -m collector run
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
