@@ -12,8 +12,14 @@ and compares the results.
 
 Stack: Python 3.12, DuckDB, Parquet, dbt-duckdb, Dagster, frictionless, pytest, ruff, GitHub
 Actions.
-The dashboard is built by hand from the extracts, in Power BI (`docs/DASHBOARD_SPEC.md`)
-or Tableau, which runs on macOS (`docs/TABLEAU_SPEC.md`).
+The web dashboard is plain HTML, CSS, and JavaScript (`web_dashboard/`). The same extracts can
+feed Power BI (`docs/DASHBOARD_SPEC.md`) or Tableau (`docs/TABLEAU_SPEC.md`).
+
+**[Open the live dashboard](https://pragyan-dev.github.io/wmata-tides-quality/)** · [Read the write-up](https://pragyanborthakur.com/blog/wmata-on-time-performance)
+
+A small server collects the feeds around the clock. Each morning it rebuilds the dashboard for
+the last service day, and publishes it only if at least 95% of the day's polls were collected
+and every dbt test passed. The page shows the date its data covers.
 
 ## Project video
 
@@ -41,9 +47,12 @@ or Tableau, which runs on macOS (`docs/TABLEAU_SPEC.md`).
 6. **Metrics.** On-time performance by route, stop, and hour, using WMATA's published
    definition by default; headway adherence; bunching; and the same OTP at loose, moderate,
    and strict quality levels.
-7. **Dashboard extracts.** `scripts/export_powerbi.py` writes CSVs for Power BI or Tableau.
+7. **Dashboard extracts.** `scripts/export_powerbi.py` writes CSVs for the web dashboard,
+   Power BI, or Tableau.
 8. **Orchestration.** Dagster runs steps 2 to 7 once per service day, with a coverage check,
    the dbt tests, and TIDES validation as asset checks.
+9. **Nightly publish.** On the server, a systemd timer runs `scripts/nightly_dashboard.py` and
+   `scripts/publish_dashboard.sh` at 4:00 AM Eastern (`deploy/README.md`).
 
 ## Architecture
 
@@ -83,8 +92,9 @@ flowchart LR
     LOG --> STG
 
     TIDES --> EXT["export_tides.py<br/>CSV, datapackage.json,<br/>frictionless validation"]
-    MET --> EXP["export_powerbi.py<br/>CSV for Power BI"]
+    MET --> EXP["export_powerbi.py<br/>CSV extracts"]
     QUAL --> EXP
+    EXP --> WEB["web_dashboard/<br/>GitHub Pages"]
     RAW --> CMP["gtfs-rt-to-tides<br/>comparison"]
 
     DAG["Dagster<br/>daily partitions,<br/>4:00 AM schedule"] -.-> LS
@@ -110,10 +120,13 @@ numbers are in `docs/DATA_QUALITY.md`.
   the last stop. It never reported a bus `STOPPED_AT` the last stop of its trip (0 of 12,975
   pings that targeted one). The pipeline handles this with the vehicle's pings before and
   after each trip and a first-stop fallback.
-- **Data quality moves systemwide OTP a little and route OTP a lot.** OTP was 76.06% with no
-  quality filter, 76.36% with the moderate filter, and 77.66% with the strict filter. For the
-  22 routes with enough data, strict minus loose ranged from -6.03 to +22.17 points. The
-  strict filter keeps only 17.2% of timepoint events.
+- **Data quality filters move systemwide OTP a little.** OTP was 76.06% with no quality
+  filter, 76.36% with the moderate filter, and 77.66% with the strict filter. The strict
+  filter keeps only 17.2% of timepoint events.
+- **Three hours is too short to say how filters affect single routes.** For the 22 routes with
+  enough data, strict minus loose ranged from -6.03 to +22.17 points, but
+  the samples are small. The largest shift, route D40, rests on 32 strict events from 5 trips,
+  so this range is not evidence that data quality changes any route's result.
 - **Bunching and headways.** 3.09% of consecutive bus pairs left a timepoint under 2 minutes
   apart. On frequent service, 72.1% of headways met WMATA's headway rule.
 - **Unobserved trips.** No vehicle was seen operating 58 of 1,488 trips (3.9%) scheduled
@@ -162,7 +175,8 @@ scripts/stop.sh
 
 The background run uses `nohup` and `caffeinate`. It survives closing the terminal but stops
 while the Mac sleeps (for example when the lid closes), and it does not restart after a
-crash or reboot. `.venv/bin/python -m collector run` runs it in the foreground.
+crash or reboot. `.venv/bin/python -m collector run` runs it in the foreground. To collect
+around the clock, run it on a server (`deploy/README.md`).
 
 ### Build
 
@@ -266,7 +280,10 @@ dbt_project/
   macros/, tests/       SQL helpers and macro tests
 spec/tides-v1.0/        official TIDES v1.0 schemas (CC-BY-4.0)
 orchestration/          Dagster assets, checks, daily job and schedule
-scripts/                start/stop, Dagster UI, exports, report, comparison, sample builder
+scripts/                start/stop, Dagster UI, exports, report, comparison, sample builder,
+                        nightly dashboard build and publish
+web_dashboard/          dashboard source and the script that builds its data
+deploy/                 systemd units and setup notes for the server
 tests/                  pytest
 docs/                   METHODOLOGY, DATA_QUALITY, DASHBOARD_SPEC, TABLEAU_SPEC, dbt docs
 data/                   gitignored, except data/sample/
@@ -277,8 +294,8 @@ data/                   gitignored, except data/sample/
 First run, 2026-11-06, 10:19 AM to 1:44 PM: 321 polling cycles with 0 failed fetches. The
 cycles used 207.0 MB of raw protobuf and 77.4 MB of Parquet, an average of 886 KB per cycle.
 At 2,880 cycles per day that is 2.55 GB per day, plus 35 MB for the daily static GTFS zip.
-This is a daytime rate. Overnight service runs fewer buses, so a full day should use less.
-The full-day number is [X] GB until a complete day is collected.
+This is a daytime rate. Overnight service runs fewer buses, so a full day uses less. Filling in
+each hour from the rates seen on November 6 to 8 gives an estimate of 2.1 GB per full day.
 
 ## Limitations
 
@@ -298,7 +315,7 @@ The full-day number is [X] GB until a complete day is collected.
 
 ## Credits
 
-- [TIDES](https://github.com/TIDES-transit/TIDES), Transit ITS Data Exchange Specification,
+- [TIDES](https://github.com/TIDES-transit/TIDES), Transit Integrated Data Exchange Specification,
   by the TIDES Board of Directors. Schemas in `spec/tides-v1.0/` are unchanged copies under
   CC-BY-4.0.
 - [gtfs-rt-to-tides](https://github.com/evansiroky/gtfs-rt-to-tides) by Evan Siroky (MIT), the
