@@ -7,10 +7,12 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      WMATA_DUCKDB_PATH: ${{ runner.temp }}/ci.duckdb
     steps:
       - uses: actions/checkout@v4
+
+      # The runner context is not available in a job-level env block.
+      - name: Set the warehouse path
+        run: echo "WMATA_DUCKDB_PATH=$RUNNER_TEMP/ci.duckdb" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
         with:
@@ -41,14 +43,16 @@ jobs:
       # scripts/make_sample.py.
       - name: dbt build on the sample
         working-directory: dbt_project
-        run: dbt build --profiles-dir . --vars '{data_dir: ../data/sample}'
+        run: |
+          dbt build --profiles-dir . --vars '{data_dir: ../data/sample}'
 
       - name: Validate TIDES output against the v1.0 schemas
-        run: python scripts/export_tides.py --db "$WMATA_DUCKDB_PATH" --out "${{ runner.temp }}/tides"
+        run: python scripts/export_tides.py --db "$WMATA_DUCKDB_PATH" --out "$RUNNER_TEMP/tides"
 
       - name: Build dbt docs
         working-directory: dbt_project
-        run: dbt docs generate --profiles-dir . --vars '{data_dir: ../data/sample}' --static
+        run: |
+          dbt docs generate --profiles-dir . --vars '{data_dir: ../data/sample}' --static
 
       - uses: actions/upload-artifact@v4
         with:

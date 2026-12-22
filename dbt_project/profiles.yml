@@ -7,3 +7,5 @@ wmata_tides:
       threads: 4
       settings:
         TimeZone: America/New_York
+        # The server sets this lower so the build cannot crowd out the collector.
+        memory_limit: "{{ env_var('WMATA_DUCKDB_MEMORY', '80%') }}"

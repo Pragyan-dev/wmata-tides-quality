@@ -1,0 +1,22 @@
+[Unit]
+Description=Build and publish the WMATA dashboard for the last finished service day
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/home/azureuser/wmata/data
+
+[Service]
+Type=oneshot
+User=azureuser
+WorkingDirectory=/home/azureuser/wmata
+Environment=WMATA_DUCKDB_MEMORY=1500MB
+ExecStart=/home/azureuser/wmata/.venv/bin/python scripts/nightly_dashboard.py
+# Runs only if the build above succeeded.
+ExecStart=/home/azureuser/wmata/scripts/publish_dashboard.sh
+PrivateTmp=true
+TimeoutStartSec=2h
+# The collector shares this server and must win: lowest CPU priority, a memory cap,
+# and first in line to be stopped if memory runs out.
+Nice=19
+IOSchedulingClass=idle
+MemoryMax=2500M
+OOMScoreAdjust=900
