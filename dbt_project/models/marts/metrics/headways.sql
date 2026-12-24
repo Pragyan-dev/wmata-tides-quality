@@ -5,8 +5,9 @@
 -- not make the next headway look twice as long. Headways are measured only when both
 -- buses have an inferred departure that passes the metrics quality level.
 --
---   is_bunched          actual headway under bunching_threshold_s (negative means the
---                       later-scheduled bus left first)
+--   actual_headway_s    negative when the later-scheduled bus left first
+--   is_bunched          the two buses left within bunching_threshold_s of each other,
+--                       in either order
 --   headway_limit_s     WMATA rule: scheduled headway plus 15%, rounded up to a minute
 --   is_headway_on_time  actual headway at or under headway_limit_s
 --   is_frequent         scheduled headway of 12 minutes or less
@@ -76,7 +77,7 @@ measured as (
 select
     *,
     round(actual_headway_s / scheduled_headway_s, 3) as headway_ratio,
-    actual_headway_s < {{ var('bunching_threshold_s') }} as is_bunched,
+    {{ is_bunched('actual_headway_s') }} as is_bunched,
     cast(ceil(scheduled_headway_s * (1 + {{ var('headway_allowance_pct') }} / 100.0) / 60) * 60 as integer)
         as headway_limit_s,
     actual_headway_s <= ceil(scheduled_headway_s * (1 + {{ var('headway_allowance_pct') }} / 100.0) / 60) * 60

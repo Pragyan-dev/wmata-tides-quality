@@ -189,7 +189,7 @@ Build each sheet, then place them on the dashboards in section 5.
 | Stop Table | timepoint events | Rows: `stop_name`; Measure Values: Timepoint Events, OTP %, Late %, Median Deviation (min). Filter Timepoint Events at least 20; sort OTP % ascending |
 | KPI Headways | headways | Text marks for Headway Pairs, Bunched %, Headway On-Time % (Frequent), `MEDIAN([headway_ratio])` |
 | Bunching by Route | headways | Rows: `route_short_name`; Columns: Bunched %; Bar mark. Filters: Headway Pairs at least 30; Top 10 by Bunched % |
-| Headway Scatter | headways | Columns: `AVG(Scheduled Headway (min))`; Rows: `AVG(Actual Headway (min))`; Detail: `trip_id`, `stop_id` (one mark per pair). Analysis, Reference Line on Rows, constant 2, label "bunching threshold" |
+| Headway Scatter | headways | Columns: `AVG(Scheduled Headway (min))`; Rows: `AVG(Actual Headway (min))`; Detail: `trip_id`, `stop_id` (one mark per pair). Analysis, Reference Lines on Rows, constants 2 and -2, label "bunching threshold" |
 | Headway Ratio Histogram | headways | Right-click `headway_ratio`, Create, Bins, size 0.25. Columns: the bin; Rows: Headway Pairs |
 | DQ Checks | data_quality | Rows: `check_level`, `check_name`; Measure Values: `SUM(n_checked)`, `SUM(n_flagged)`, DQ Flagged % |
 | Sensitivity | dq_otp_sensitivity | Rows: `filter_level` (sort by `level_order`); Measure Values: `timepoint_events`, `pct_of_loose_events`, `otp_pct`, `otp_change_vs_loose_pp` |

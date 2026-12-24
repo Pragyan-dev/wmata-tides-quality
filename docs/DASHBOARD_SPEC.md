@@ -36,9 +36,10 @@ share of timepoint departures within the scheduled headway plus 15%, rounded up 
 minute. WMATA treats routes with scheduled headways of 12 minutes or better as
 headway-based. `fact_headways.is_headway_on_time` and `is_frequent` follow this rule.
 
-**Bunching.** This project's definition, not WMATA's: a bus is bunched when it departs a
-timepoint less than 2 minutes after the bus scheduled just before it on the same route,
-direction, and stop. A negative headway means the later-scheduled bus left first.
+**Bunching.** This project's definition, not WMATA's: two buses scheduled one after the
+other on the same route, direction, and stop are bunched when they depart less than 2
+minutes apart, whichever leaves first. A negative headway means the later-scheduled bus
+left first. A pair out of order by 2 minutes or more is not bunched.
 The threshold is `bunching_threshold_s` in `dbt_project.yml`.
 
 **Quality levels.** Every timepoint event has `passes_moderate` and `passes_strict` flags
@@ -256,7 +257,7 @@ page and add a text box that says so.
 | Card | Headway On-Time % (Frequent) |
 | Card | Median Headway Ratio |
 | Bar chart | Y: `dim_routes[route_short_name]`; X: Bunched %; Top N 10 by Bunched %, with a visual filter Headway Pairs at least 30 |
-| Scatter | X: `fact_headways[scheduled_headway_s]` / 60; Y: `fact_headways[actual_headway_s]` / 60 (add as minute columns in Power Query); add a constant line y = 2 for the bunching threshold |
+| Scatter | X: `fact_headways[scheduled_headway_s]` / 60; Y: `fact_headways[actual_headway_s]` / 60 (add as minute columns in Power Query); add constant lines at y = 2 and y = -2 for the bunching threshold |
 | Column chart | X: `fact_headways[headway_ratio]` binned at 0.25; Y: count of rows |
 
 ### Page 5. Data Quality
@@ -300,9 +301,9 @@ At Moderate:
 | Lowest OTP, 50+ events (route, direction) | P16 dir 0: 39.3% of 56 events |
 | Highest OTP, 50+ events (route, direction) | A58 dir 0: 96.6% of 89 events |
 | Headway Pairs | 7,024 |
-| Bunched % | 3.1% |
+| Bunched % | 2.3% |
 | Headway On-Time % (Frequent) | 72.1% |
-| Most bunched, 30+ pairs | D60 dir 0: 21.7% of 60 pairs |
+| Most bunched, 30+ pairs | C53 dir 0: 18.2% of 99 pairs |
 
 Hours 10 and 14 have few events (137 and 36), because the window starts at 11:00 AM and
 ends at 2:00 PM. Their OTP values describe only the trips that crossed the window edge.
