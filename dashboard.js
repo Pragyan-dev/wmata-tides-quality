@@ -52,9 +52,10 @@ function chart(width, height, title, content) {
 }
 
 function renderHours(records, level) {
+  const sinceThree = hour => (hour + 21) % 24; // a service day starts at 3 AM
   const hours = [...aggregate(records, level, 2)]
     .filter(([, value]) => value.eligible)
-    .sort(([a], [b]) => a - b);
+    .sort(([a], [b]) => sinceThree(a) - sinceThree(b));
   if (!hours.length) {
     byId("hour-chart").innerHTML = empty("No eligible events for this selection.");
     return;
@@ -62,6 +63,7 @@ function renderHours(records, level) {
   const bottom = 167;
   const width = 540;
   const step = (width - 51) / hours.length;
+  const roomy = hours.length <= 8; // a full day has too many bars to label each one
   let content = [0, 25, 50, 75, 100].map(tick => {
     const y = bottom - tick * 1.46;
     return '<line class="grid" x1="42" x2="534" y1="' + y + '" y2="' + y + '"/>' +
@@ -75,10 +77,10 @@ function renderHours(records, level) {
     const detail = hour + ':00 ET · ' + percent(otp) + ' OTP · ' + count(value.eligible) + ' eligible events';
     content += '<g role="img" aria-label="' + escape(detail) + '"><title>' + escape(detail) +
       '</title><rect x="' + (x - step * .27) + '" y="' + y + '" width="' + step * .54 +
-      '" height="' + height + '" fill="var(--blue)" rx="2"/><text class="value" x="' + x +
-      '" y="' + (y - 7) + '" text-anchor="middle">' + percent(otp) + '</text><text x="' +
-      x + '" y="187" text-anchor="middle">' + hour + ':00</text><text x="' +
-      x + '" y="204" text-anchor="middle">n=' + count(value.eligible) + '</text></g>';
+      '" height="' + height + '" fill="var(--blue)" rx="2"/>' +
+      (roomy ? '<text class="value" x="' + x + '" y="' + (y - 7) + '" text-anchor="middle">' + percent(otp) + '</text>' : '') +
+      (roomy || hour % 3 === 0 ? '<text x="' + x + '" y="187" text-anchor="middle">' + hour + ':00</text>' : '') +
+      (roomy ? '<text x="' + x + '" y="204" text-anchor="middle">n=' + count(value.eligible) + '</text>' : '') + '</g>';
   });
   byId("hour-chart").innerHTML = chart(width, 213, "On-time performance by scheduled hour in Eastern time", content);
 }
@@ -299,6 +301,13 @@ function render() {
   renderQuality(records, id);
 }
 
+if (snapshot.day) {
+  const { date, coverage } = snapshot.day;
+  byId("data-date").dateTime = date;
+  byId("data-date").textContent = new Date(date + "T12:00:00Z").toLocaleDateString("en-US",
+    { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+  byId("data-window").textContent = "Full service day, 3 AM to 3 AM ET · " + coverage + "% of feed checks succeeded";
+}
 for (const id of Object.keys(snapshot.routes).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
   route.add(new Option(routeName(id), id));
 }
