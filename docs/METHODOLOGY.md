@@ -15,7 +15,7 @@ the window has one 7-minute gap.
 | Input | Source | Notes |
 |---|---|---|
 | Vehicle positions | `bus-gtfsrt-vehiclepositions.pb`, every 30 s | GTFS-RT 1.0 per WMATA |
-| Trip updates | `bus-gtfsrt-tripupdates.pb`, every 30 s | Used for skipped stops and trip status |
+| Trip updates | `bus-gtfsrt-tripupdates.pb`, every 30 s | Used for skipped stops, trip status, and scoring WMATA's predictions |
 | Static GTFS | `bus-gtfs-static.zip`, daily | One version per date, keyed by SHA-256 |
 
 WMATA's static GTFS has no `shape_dist_traveled` in `shapes.txt` or `stop_times.txt`.
@@ -224,7 +224,61 @@ One of those references points to a `stop_times` resource and a `stop_sequence` 
 neither of which exists in TIDES v1.0. This pipeline checks referential integrity with dbt
 tests instead (stop_visits to trips_performed, and every table to static GTFS).
 
-## 5. Limits of the whole approach
+## 5. Prediction accuracy (`prediction_accuracy`)
+
+TripUpdates holds WMATA's own prediction of when each bus will reach each stop. This model
+scores those predictions against the arrivals inferred in section 3. It does not predict
+anything itself.
+
+**Rule.** WMATA's published definition, in `macros/predictions.sql`. A prediction counts when
+it was made within 30 minutes of the arrival, and is accurate when the arrival falls inside
+the range for its time bin:
+
+| Minutes before arrival | Bus may come sooner by | Bus may come later by |
+|---|---|---|
+| 0 to 3 | 1 min | 1 min |
+| 3 to 6 | 1.5 min | 2 min |
+| 6 to 12 | 2.5 min | 3.5 min |
+| 12 to 30 | 4 min | 6 min |
+
+Source: WMATA, *Service Excellence Report, Measure Definitions*, page 7,
+https://www.wmata.com/content/dam/wmata-com/about/records/SER%20Definitions.pdf, accessed
+2026-12-24. The time bin uses the actual arrival, not the predicted one.
+
+**What counts as one prediction.** One stop on one trip in one 30-second poll. A bus that is
+followed for 30 minutes adds up to 60 predictions per stop. They are not independent, so a
+large count does not mean a large sample of trips.
+
+**Trip phase.** The feed lists a trip's first stop until the bus leaves it. A poll that still
+lists the first stop is `before_start`, and any later poll is `under_way`. This is WMATA's
+view of the trip, which can lag: some buses have already left while the feed still lists the
+first stop.
+
+**Result in the window.** 3,478,485 predictions on 109 routes: 91.61% accurate, 4.38% where
+the bus came too soon, and 4.01% where it came too late.
+
+| Minutes before arrival | Before the trip starts | After it starts |
+|---|---|---|
+| 0 to 3 | 53.88% | 90.03% |
+| 3 to 6 | 67.20% | 90.19% |
+| 6 to 12 | 81.08% | 93.73% |
+| 12 to 30 | 90.40% | 94.32% |
+
+**What this gets wrong.**
+
+- WMATA reported 88.8% for buses in July to September 2026 (*Service Excellence Report,
+  FY2027 Q1*). That figure uses WMATA's internal arrival records and covers a full quarter.
+  This one uses arrivals estimated from 30-second pings over three hours, so the gap between
+  the two is not a finding.
+- The 0 to 3 minute range is 1 minute either way, and an estimated arrival can be off by part
+  of a ping interval. That bin is the least certain.
+- Only predictions with a measured arrival are scored. A bus that never came, or whose arrival
+  could not be inferred at the Moderate quality level, is left out. This probably makes the
+  result look better than what riders saw.
+- A trip's first stop is left out. The feed gives a departure time there, and the rule is
+  about arrivals.
+
+## 6. Limits of the whole approach
 
 A public real-time feed is a stand-in for an agency's internal AVL data, which is what TIDES
 is designed for. AVL records every position at a fixed rate with door and odometer events.

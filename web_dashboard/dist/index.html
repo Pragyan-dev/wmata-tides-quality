@@ -6,12 +6,12 @@
   <meta name="description" content="Explore how data quality affects measured on-time performance for WMATA buses.">
   <meta name="theme-color" content="#172b42">
   <title>WMATA Bus Reliability Dashboard</title>
-  <link rel="stylesheet" href="style.css?v=7">
-  <script defer src="snapshot.js?v=6"></script>
+  <link rel="stylesheet" href="style.css?v=8">
+  <script defer src="snapshot.js?v=7"></script>
   <script defer src="basemap.js"></script>
   <script defer src="street-map.js"></script>
   <script defer src="map-navigation.js?v=6"></script>
-  <script defer src="dashboard.js?v=8"></script>
+  <script defer src="dashboard.js?v=9"></script>
 </head>
 <body>
   <a class="skip" href="#dashboard">Skip to dashboard</a>
@@ -46,6 +46,7 @@
       <a href="#stops">Stop map</a>
       <a href="#schedule">Schedule adherence</a>
       <a href="#headways">Bus spacing</a>
+      <a href="#predictions">Arrival predictions</a>
       <a href="#quality">Data quality</a>
       <a href="#method">Methodology</a>
     </nav>
@@ -142,6 +143,44 @@
       <article id="headway-comparison" class="panel">
         <div class="panel-heading"><div><h3>Which routes bunch most often?</h3><p id="bunching-note"></p></div></div>
         <div id="bunching"></div>
+      </article>
+    </section>
+
+    <section id="predictions" class="report-section" aria-labelledby="predictions-title">
+      <div class="section-head"><h2 id="predictions-title">Arrival predictions</h2><p id="predictions-scope"></p></div>
+      <p class="headway-intro">WMATA's feed predicts when each bus will reach each stop. We compare those predictions with when the bus arrived, using WMATA's own rule for what counts as accurate.</p>
+      <div id="prediction-kpis" class="kpis headway-kpis" aria-live="polite"></div>
+      <details class="headway-notes">
+        <summary>How predictions are scored</summary>
+        <p>We check the feed every 30 seconds and score each prediction made in the last 30 minutes before the bus arrived. The allowed error shrinks as the bus gets closer.</p>
+        <table class="rule-table">
+          <thead><tr><th scope="col">Minutes before arrival</th><th scope="col">Bus may come sooner by</th><th scope="col">Bus may come later by</th></tr></thead>
+          <tbody>
+            <tr><td>0–3</td><td>1 min</td><td>1 min</td></tr>
+            <tr><td>3–6</td><td>1.5 min</td><td>2 min</td></tr>
+            <tr><td>6–12</td><td>2.5 min</td><td>3.5 min</td></tr>
+            <tr><td>12–30</td><td>4 min</td><td>6 min</td></tr>
+          </tbody>
+        </table>
+        <p>Arrival times are our estimates from bus positions, while WMATA uses its internal records, so the two rates are close but not identical measures. A bus that never showed up is not scored, and neither is a trip's first stop, where the feed predicts a departure.</p>
+        <p><a href="https://www.wmata.com/content/dam/wmata-com/about/records/SER%20Definitions.pdf">WMATA's definition ↗</a></p>
+      </details>
+      <div class="panels">
+        <article class="panel">
+          <div class="panel-heading"><div><h3>Accuracy by minutes before arrival</h3><p>Predictions made before and after the bus leaves its first stop.</p></div></div>
+          <div id="prediction-minutes"></div>
+          <div class="legend"><span class="on-time">Accurate</span><span class="early">Bus came too soon</span><span class="late">Bus came too late</span></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h3>When are predictions wrong?</h3><p>Share of predictions by the hour the bus was due. The rest were accurate.</p></div></div>
+          <div id="prediction-hours"></div>
+          <div class="legend"><span class="late">Bus came too late</span><span class="early">Bus came too soon</span></div>
+          <p id="prediction-hour-detail" class="chart-detail"></p>
+        </article>
+      </div>
+      <article id="prediction-comparison" class="panel">
+        <div class="panel-heading"><div><h3>Which routes have the least accurate predictions?</h3><p id="prediction-routes-note"></p></div></div>
+        <div id="prediction-routes"></div>
       </article>
     </section>
 

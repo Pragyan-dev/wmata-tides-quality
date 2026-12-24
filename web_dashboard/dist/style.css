@@ -114,6 +114,10 @@ fieldset input { position: absolute; opacity: 0; }
 .bar-row { display: grid; grid-template-columns: 45px minmax(0, 1fr) 49px 56px; align-items: center; gap: 9px; padding: 4px 0; font-size: .78rem; font-variant-numeric: tabular-nums; }
 .bar-row > :nth-last-child(-n+2) { text-align: right; }
 .bar-heading { color: var(--quiet); border-bottom: 1px solid var(--line); font-size: .72rem; font-weight: 700; }
+.bar-group { margin: 10px 0 2px; font-size: .82rem; }
+.bar-group:first-child { margin-top: 0; }
+.rule-table { max-width: 460px; margin: 8px 0; font-size: .8rem; }
+#prediction-comparison { margin-top: 14px; }
 .rank-row { display: grid; grid-template-columns: 45px minmax(0, 15em) minmax(0, 1fr) 58px 96px; align-items: center; gap: 12px; padding: 4px 0; font-size: .82rem; font-variant-numeric: tabular-nums; }
 .rank-row > :nth-last-child(-n+2) { text-align: right; }
 .rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
