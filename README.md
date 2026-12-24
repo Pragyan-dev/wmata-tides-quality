@@ -45,8 +45,9 @@ and every dbt test passed. The page shows the date its data covers.
    pings, off-route pings, coverage gaps, missed polls, incomplete trips, and unobserved
    trips. A `data_quality` mart summarizes every check by day and route.
 6. **Metrics.** On-time performance by route, stop, and hour, using WMATA's published
-   definition by default; headway adherence; bunching; and the same OTP at loose, moderate,
-   and strict quality levels.
+   definition by default; headway adherence; bunching; the same OTP at loose, moderate, and
+   strict quality levels; and how accurate WMATA's own arrival predictions were, scored with
+   WMATA's published rule.
 7. **Dashboard extracts.** `scripts/export_powerbi.py` writes CSVs for the web dashboard,
    Power BI, or Tableau.
 8. **Orchestration.** Dagster runs steps 2 to 7 once per service day, with a coverage check,
@@ -129,6 +130,11 @@ numbers are in `docs/DATA_QUALITY.md`.
   so this range is not evidence that data quality changes any route's result.
 - **Bunching and headways.** 2.35% of consecutive bus pairs left a timepoint under 2 minutes
   apart. On frequent service, 72.1% of headways met WMATA's headway rule.
+- **WMATA's arrival predictions are weakest before a trip starts.** 91.61% of 3,478,485
+  predictions were accurate under WMATA's own rule. Within 3 minutes of arrival, accuracy was
+  90.03% for buses already on their trip and 53.88% while the feed still showed the bus at its
+  first stop. Arrivals are estimated here, so this is not directly comparable with the 88.8%
+  WMATA reported for July to September 2026.
 - **Unobserved trips.** No vehicle was seen operating 58 of 1,488 trips (3.9%) scheduled
   entirely inside the window. That is an upper bound on missed trips.
 - **Prior work does not run on WMATA data as published.** gtfs-rt-to-tides wrote 0 vehicle

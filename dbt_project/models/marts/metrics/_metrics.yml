@@ -139,6 +139,49 @@ models:
           arguments:
             columns: [service_date, route_id, direction_id]
 
+  - name: prediction_accuracy
+    description: >
+      WMATA's own arrival predictions from TripUpdates, scored with WMATA's published rule
+      against inferred arrivals. Counts add up across every column, so any roll-up is
+      sum(accurate_predictions) / sum(predictions). One prediction is one stop on one trip
+      in one 30-second poll.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [service_date, route_id, scheduled_hour, trip_phase, minutes_before_arrival]
+    columns:
+      - name: service_date
+        description: GTFS service date.
+      - name: route_id
+        description: GTFS route_id. Joins to dim_routes.
+      - name: scheduled_hour
+        description: Hour of the stop's scheduled arrival, 0 to 23.
+      - name: trip_phase
+        description: >
+          'before_start' while the feed still lists the trip's first stop, 'under_way' after
+          the bus has left it.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['before_start', 'under_way']
+      - name: minutes_before_arrival
+        description: Minutes from the poll to the inferred arrival, in WMATA's four bins.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['0-3', '3-6', '6-12', '12-30']
+      - name: predictions
+        description: Predictions scored (denominator).
+      - name: accurate_predictions
+        description: Predictions inside WMATA's allowed range for their bin (numerator).
+      - name: early_predictions
+        description: Predictions where the bus came earlier than the range allows.
+      - name: late_predictions
+        description: Predictions where the bus came later than the range allows.
+      - name: accuracy_pct
+        description: accurate_predictions / predictions x 100.
+
   - name: dim_routes
     description: Route names and colors from the latest static GTFS.
     columns:

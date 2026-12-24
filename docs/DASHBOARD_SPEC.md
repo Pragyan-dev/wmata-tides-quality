@@ -42,9 +42,13 @@ minutes apart, whichever leaves first. A negative headway means the later-schedu
 left first. A pair out of order by 2 minutes or more is not bunched.
 The threshold is `bunching_threshold_s` in `dbt_project.yml`.
 
+**Prediction accuracy.** WMATA's rule: a prediction made within 30 minutes of the arrival is
+accurate when the bus arrives inside a range that narrows as it gets closer. The ranges,
+source, and limits are in `METHODOLOGY.md` section 5.
+
 **Quality levels.** Every timepoint event has `passes_moderate` and `passes_strict` flags
 (definitions in `DATA_QUALITY.md` section 3). Strict events are a subset of moderate events.
-The dashboard defaults to moderate. Headway extracts are built at the moderate level only.
+The dashboard defaults to moderate. Headway and prediction extracts are built at the moderate level only.
 
 ## 2. Tables
 
@@ -56,6 +60,7 @@ The dashboard defaults to moderate. Headway extracts are built at the moderate l
 | `dim_stops.csv` | stop | names and coordinates |
 | `otp_by_route.csv`, `otp_by_stop.csv`, `otp_by_hour.csv`, `otp_by_route_hour.csv` | pre-aggregated at the moderate level | checking DAX results |
 | `headway_by_route.csv` | route and direction | checking headway measures |
+| `prediction_accuracy.csv` | route, scheduled hour, trip phase, minutes before arrival | accuracy of WMATA's arrival predictions |
 | `data_quality.csv` | date, route, check | data quality page |
 | `dq_otp_sensitivity.csv` | quality level | sensitivity page |
 | `dq_otp_filter_effects.csv` | one filter | sensitivity page |
@@ -108,6 +113,7 @@ Relationships, all many-to-one, single direction:
 | `fact_timepoint_events[stop_id]` | `dim_stops[stop_id]` |
 | `fact_headways[route_id]` | `dim_routes[route_id]` |
 | `fact_headways[stop_id]` | `dim_stops[stop_id]` |
+| `prediction_accuracy[route_id]` | `dim_routes[route_id]` |
 | `dq_otp_sensitivity_by_route[route_id]` | `dim_routes[route_id]` |
 
 `Quality Level` has no relationship; measures read it with `SELECTEDVALUE`.
@@ -197,6 +203,10 @@ DIVIDE(
 )
 
 Median Headway Ratio = MEDIAN(fact_headways[headway_ratio])
+
+Predictions = SUM(prediction_accuracy[predictions])
+
+Prediction Accuracy % = DIVIDE(SUM(prediction_accuracy[accurate_predictions]), [Predictions])
 
 DQ Flagged % = DIVIDE(SUM(data_quality[n_flagged]), SUM(data_quality[n_checked]))
 ```
@@ -304,6 +314,9 @@ At Moderate:
 | Bunched % | 2.3% |
 | Headway On-Time % (Frequent) | 72.1% |
 | Most bunched, 30+ pairs | C53 dir 0: 18.2% of 99 pairs |
+| Predictions | 3,478,485 |
+| Prediction Accuracy % | 91.6% |
+| Prediction Accuracy %, before_start / under_way | 88.2% / 92.9% |
 
 Hours 10 and 14 have few events (137 and 36), because the window starts at 11:00 AM and
 ends at 2:00 PM. Their OTP values describe only the trips that crossed the window edge.

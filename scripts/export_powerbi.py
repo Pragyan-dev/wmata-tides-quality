@@ -27,6 +27,7 @@ TABLES = {
     "otp_by_hour": "metrics.otp_by_hour",
     "otp_by_route_hour": "metrics.otp_by_route_hour",
     "headway_by_route": "metrics.headway_by_route",
+    "prediction_accuracy": "metrics.prediction_accuracy",
     # data quality
     "data_quality": "quality.data_quality",
     "dq_otp_sensitivity": "quality.dq_otp_sensitivity",

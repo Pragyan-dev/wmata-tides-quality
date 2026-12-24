@@ -183,6 +183,16 @@ QUERIES = {
     "Most bunched routes (route and direction, 30+ pairs)": """
         select route_id, direction_id, headway_pairs, median_scheduled_headway_min, bunched_pct
         from metrics.headway_by_route where headway_pairs >= 30 order by bunched_pct desc limit 5""",
+    "Accuracy of WMATA's arrival predictions": """
+        select coalesce(trip_phase, 'all') as trip_phase,
+               coalesce(minutes_before_arrival, 'all') as minutes_before_arrival,
+               count(distinct route_id) as routes, sum(predictions) as predictions,
+               round(100.0 * sum(accurate_predictions) / sum(predictions), 2) as accuracy_pct,
+               round(100.0 * sum(early_predictions) / sum(predictions), 2) as early_pct,
+               round(100.0 * sum(late_predictions) / sum(predictions), 2) as late_pct
+        from metrics.prediction_accuracy
+        group by grouping sets ((), (trip_phase), (trip_phase, minutes_before_arrival))
+        order by trip_phase, try_cast(split_part(minutes_before_arrival, '-', 1) as int)""",
     "Scheduled trips inside the window that no vehicle was seen operating": """
         select count(*) as scheduled, count(*) filter (where not was_observed) as unobserved,
                round(100.0 * avg((not was_observed)::int), 1) as pct_unobserved,
