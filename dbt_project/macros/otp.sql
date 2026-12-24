@@ -16,6 +16,13 @@
     ({{ deviation_s }} > {{ var('otp_late_s') }})
 {%- endmacro %}
 
+{# True when two buses scheduled one after the other left within the bunching threshold
+   of each other, whichever left first. A bus that left long before the one scheduled
+   ahead of it is out of order, not bunched. #}
+{% macro is_bunched(actual_headway_s) -%}
+    (abs({{ actual_headway_s }}) < {{ var('bunching_threshold_s') }})
+{%- endmacro %}
+
 {# Timepoint events kept at each quality filter level. #}
 {% macro passes_filter(level) -%}
     {%- if level == 'loose' -%}

@@ -124,7 +124,7 @@ models:
       - name: headway_ratio
         description: actual_headway_s / scheduled_headway_s.
       - name: is_bunched
-        description: actual_headway_s under bunching_threshold_s (default 120).
+        description: The two buses left within bunching_threshold_s (default 120) of each other, in either order.
       - name: headway_limit_s
         description: WMATA headway rule. Scheduled headway plus 15%, rounded up to a minute.
       - name: is_headway_on_time

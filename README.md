@@ -127,7 +127,7 @@ numbers are in `docs/DATA_QUALITY.md`.
   enough data, strict minus loose ranged from -6.03 to +22.17 points, but
   the samples are small. The largest shift, route D40, rests on 32 strict events from 5 trips,
   so this range is not evidence that data quality changes any route's result.
-- **Bunching and headways.** 3.09% of consecutive bus pairs left a timepoint under 2 minutes
+- **Bunching and headways.** 2.35% of consecutive bus pairs left a timepoint under 2 minutes
   apart. On frequent service, 72.1% of headways met WMATA's headway rule.
 - **Unobserved trips.** No vehicle was seen operating 58 of 1,488 trips (3.9%) scheduled
   entirely inside the window. That is an upper bound on missed trips.
