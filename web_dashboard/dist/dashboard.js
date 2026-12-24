@@ -4,6 +4,8 @@ const byId = id => document.getElementById(id);
 const labels = ["Loose", "Moderate", "Strict"];
 const integer = new Intl.NumberFormat("en-US");
 const count = value => integer.format(value);
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 });
+const shortCount = value => compact.format(value);
 const visits = value => count(value) + (value === 1 ? " timepoint" : " timepoints");
 const rate = (part, whole) => whole ? part / whole : null;
 const percent = (value, digits = 1) => value === null ? "—" : (100 * value).toFixed(digits) + "%";
@@ -53,21 +55,27 @@ function chart(width, height, title, content) {
 
 const hourName = hour => (hour % 12 || 12) + (hour < 12 ? " AM" : " PM");
 
-// Late bars rise from the zero line and early bars drop from it, so both can be compared.
 function renderHours(records, level) {
-  const enough = 30; // hours with fewer timepoints are faded and never named as the peak
+  drawHours([...aggregate(records, level, 2)].map(([hour, value]) => [hour, value.eligible, value.onTime, value.early]), {
+    chartId: "hour-chart", noteId: "hour-detail", enough: 30, units: "timepoints", describe: visits,
+    late: "late", early: "early", mostLate: "Most late", mostEarly: "Most early",
+    title: "Share of timepoints early and late by scheduled hour in Eastern time"
+  });
+}
+
+// Rows are [hour, counted, good, early]. Late bars rise from the zero line and early bars
+// drop from it, so both can be compared. Hours with fewer than `enough` counted are faded
+// and never named as the peak.
+function drawHours(rows, { chartId, noteId, enough, units, describe, late: lateWord, early: earlyWord, mostLate, mostEarly, title }) {
   const sinceThree = hour => (hour + 21) % 24; // a service day starts at 3 AM
-  const hours = [...aggregate(records, level, 2)]
-    .filter(([, value]) => value.eligible)
+  const hours = rows
+    .filter(([, n]) => n)
     .sort(([a], [b]) => sinceThree(a) - sinceThree(b))
-    .map(([hour, value]) => ({
-      hour, n: value.eligible,
-      early: value.early / value.eligible,
-      late: (value.eligible - value.onTime - value.early) / value.eligible
-    }));
-  const note = byId("hour-detail");
+    .map(([hour, n, good, early]) => ({ hour, n, early: early / n, late: (n - good - early) / n }));
+  const target = byId(chartId);
+  const note = byId(noteId);
   if (!hours.length) {
-    byId("hour-chart").innerHTML = empty("No timepoints to show for this selection.");
+    target.innerHTML = empty("No " + units + " to show for this selection.");
     note.textContent = "";
     return;
   }
@@ -90,14 +98,14 @@ function renderHours(records, level) {
     const x = 44 + step * (index + .5);
     const bar = (y, share, color) => '<rect x="' + (x - step * .32) + '" y="' + y + '" width="' + step * .64 +
       '" height="' + share * unit + '" fill="var(--' + color + ')"/>';
-    const detail = hourName(hour) + ": " + percent(late) + " late, " + percent(early) + " early, " + visits(n);
+    const detail = hourName(hour) + ": " + percent(late) + " " + lateWord + ", " + percent(early) + " " + earlyWord + ", " + describe(n);
     content += '<g role="img" data-detail="' + escape(detail) + '" aria-label="' + escape(detail) + '"' +
       (n < enough ? ' opacity=".4"' : '') + '><title>' + escape(detail) + '</title>' +
       '<rect x="' + (x - step / 2) + '" y="' + top + '" width="' + step + '" height="' + plot + '" fill="transparent"/>' +
       bar(zero - late * unit, late, "brick") + bar(zero, early, "gold") + '</g>' +
       (roomy || hour % 3 === 0 ? '<text x="' + x + '" y="' + (top + plot + 24) + '" text-anchor="middle">' + hourName(hour) + '</text>' : '');
   });
-  byId("hour-chart").innerHTML = chart(width, top + plot + 30, "Share of timepoints early and late by scheduled hour in Eastern time", content);
+  target.innerHTML = chart(width, top + plot + 30, title, content);
 
   const counted = hours.filter(item => item.n >= enough);
   const peak = key => counted.reduce((best, item) => item[key] > best[key] ? item : best);
@@ -105,15 +113,15 @@ function renderHours(records, level) {
   const summary = (!snapshot.day
     ? "The first and last hours are cut off by the collection window."
     : counted.length
-    ? "Most late: " + hourName(peak("late").hour) + " (" + percent(peak("late").late) + "). " +
-      "Most early: " + hourName(peak("early").hour) + " (" + percent(peak("early").early) + ")."
+    ? mostLate + ": " + hourName(peak("late").hour) + " (" + percent(peak("late").late) + "). " +
+      mostEarly + ": " + hourName(peak("early").hour) + " (" + percent(peak("early").early) + ")."
     : "") +
-    (counted.length < hours.length ? " Faded hours have fewer than " + enough + " timepoints." : "");
+    (counted.length < hours.length ? " Faded hours have fewer than " + count(enough) + " " + units + "." : "");
   note.textContent = summary.trim();
-  byId("hour-chart").onpointerover = event => {
+  target.onpointerover = event => {
     note.textContent = event.target.closest("[data-detail]")?.dataset.detail ?? summary.trim();
   };
-  byId("hour-chart").onpointerleave = () => { note.textContent = summary.trim(); };
+  target.onpointerleave = () => { note.textContent = summary.trim(); };
 }
 
 function renderRoutes(records, level) {
@@ -283,16 +291,89 @@ function renderHeadways(id) {
     byId("bunching").innerHTML = empty("No route has enough bus gaps to compare.");
     return;
   }
-  const highest = Math.max(ranked[0][1][1] / ranked[0][1][0], rate(bunched, pairs)) || 1;
+  byId("bunching").innerHTML = rankTable(ranked, [pairs, bunched], "Bunched", "Gaps", count);
+}
+
+// Routes with their share of flagged records, longest bar first, under the all-route share.
+// `ranked` holds [route, [counted, flagged]], already sorted.
+function rankTable(ranked, all, flaggedLabel, countedLabel, format) {
+  const highest = Math.max(ranked[0][1][1] / ranked[0][1][0], rate(all[1], all[0])) || 1;
   const row = (label, name, [n, b], average) => '<div class="rank-row' + (average ? " average" : "") + '">' + label +
     '<span class="rank-name">' + escape(name) + '</span><span class="stack" aria-hidden="true"><i class="on-time" style="width:' +
     percent(b / n / highest) + '"></i></span><strong>' + percent(b / n) + '</strong><span class="rank-count">' +
-    count(b) + ' of ' + count(n) + '</span></div>';
-  byId("bunching").innerHTML =
-    '<div class="rank-row rank-heading"><span>Route</span><span class="rank-name"></span><span></span><span>Bunched</span><span class="rank-count">Gaps</span></div>' +
-    row("<span>All</span>", "Every route", [pairs, bunched], true) +
+    format(b) + ' of ' + format(n) + '</span></div>';
+  return '<div class="rank-row rank-heading"><span>Route</span><span class="rank-name"></span><span></span><span>' + flaggedLabel +
+    '</span><span class="rank-count">' + countedLabel + '</span></div>' +
+    row("<span>All</span>", "Every route", all, true) +
     ranked.map(([key, values]) => row('<button class="route-button" data-route="' + escape(key) + '" aria-label="Show ' +
       escape(routeName(key)) + ' on the map">' + escape(key) + '</button>', snapshot.routes[key] ?? "", values)).join("");
+}
+
+// WMATA's own figure for the quarter, from its Service Excellence Report (FY2027 Q1).
+const officialPredictions = "WMATA reported 88.8% for all buses, July to September 2026.";
+const minuteBins = ["0–3", "3–6", "6–12", "12–30"];
+
+// Rows of snapshot.predictions are [route, phase, minutes, predictions, accurate, early].
+function renderPredictions(id) {
+  const chosen = snapshot.predictions.filter(row => !id || row[0] === id);
+  const total = rows => rows.reduce((sum, row) => sum.map((value, i) => value + row[3 + i]), [0, 0, 0]);
+  const [n, accurate, early] = total(chosen);
+  const phases = [0, 1].map(phase => chosen.filter(row => row[1] === phase));
+  const [before, after] = phases.map(rows => { const [all, good] = total(rows); return rate(good, all); });
+  byId("predictions-scope").textContent = (id ? routeName(id) : "All routes") + " · Moderate quality · " + count(n) + " predictions";
+  byId("prediction-kpis").innerHTML = metricCards([
+    ["Accurate predictions", percent(rate(accurate, n)), officialPredictions],
+    ["Bus came too soon", percent(rate(early, n)), "A rider who trusted the prediction could miss the bus."],
+    ["Bus came too late", percent(rate(n - accurate - early, n)), "The rider waited longer than the rule allows."],
+    ["Accurate before the trip starts", percent(before), after === null
+      ? "No predictions after the first stop."
+      : percent(after) + " once the bus has left its first stop."]
+  ]);
+
+  const outcomes = ([all, good, soon]) => {
+    const shares = [good, soon, all - good - soon].map(part => percent(rate(part, all)));
+    const description = shares[0] + " accurate, " + shares[1] + " too soon, " + shares[2] + " too late, " + count(all) + " predictions";
+    return '<span class="stack" role="img" aria-label="' + description + '" title="' + description + '">' +
+      shares.map((width, i) => '<i class="' + ["on-time", "early", "late"][i] + '" style="width:' + width + '"></i>').join("") +
+      '</span><span>' + shares[0] + '</span><span>' + shortCount(all) + '</span>';
+  };
+  byId("prediction-minutes").innerHTML = n ? phases.map((rows, phase) => {
+    const bins = minuteBins.map((label, bin) => [label, total(rows.filter(row => row[2] === bin))]).filter(([, [all]]) => all);
+    return '<h4 class="bar-group">' + ["Before the bus leaves its first stop", "After it leaves"][phase] + '</h4>' + (bins.length
+      ? '<div class="bar-row bar-heading"><span>Minutes</span><span>Outcome mix</span><span>Accurate</span><span>Counted</span></div>' +
+        bins.map(([label, values]) => '<div class="bar-row"><span>' + label + '</span>' + outcomes(values) + '</div>').join("")
+      : empty("No predictions to show."));
+  }).join("") : empty("No predictions to show for this selection.");
+
+  const hours = new Map();
+  for (const [key, hour, ...values] of snapshot.predictionHours) {
+    if (id && key !== id) continue;
+    hours.set(hour, (hours.get(hour) ?? [0, 0, 0]).map((value, i) => value + values[i]));
+  }
+  // One bus reaching one stop is scored in up to 60 polls, so these floors are about 17 and
+  // 85 arrivals.
+  drawHours([...hours].map(([hour, values]) => [hour, ...values]), {
+    chartId: "prediction-hours", noteId: "prediction-hour-detail", enough: 1000, units: "predictions",
+    describe: value => count(value) + " predictions", late: "too late", early: "too soon",
+    mostLate: "Most often too late", mostEarly: "Most often too soon",
+    title: "Share of inaccurate predictions by scheduled hour in Eastern time"
+  });
+
+  byId("prediction-comparison").hidden = Boolean(id);
+  if (id) return;
+  const enough = 5000;
+  const routes = new Map();
+  for (const [key, , , all, good] of snapshot.predictions) {
+    const [counted, wrong] = routes.get(key) ?? [0, 0];
+    routes.set(key, [counted + all, wrong + all - good]);
+  }
+  const ranked = [...routes].filter(([, [counted]]) => counted >= enough)
+    .sort(([, a], [, b]) => b[1] / b[0] - a[1] / a[0]).slice(0, 10);
+  byId("prediction-routes-note").textContent = "The " + ranked.length + " routes with the highest share of inaccurate predictions, among routes with at least " +
+    count(enough) + " scored. Choose a route to see it on the map.";
+  byId("prediction-routes").innerHTML = ranked.length
+    ? rankTable(ranked, [n, n - accurate], "Inaccurate", "Predictions", shortCount)
+    : empty("No route has enough predictions to compare.");
 }
 
 function renderQuality(records, id) {
@@ -370,6 +451,7 @@ function render() {
   renderRoutes(records, level);
   renderStops(records, level);
   renderHeadways(id);
+  renderPredictions(id);
   renderQuality(records, id);
 }
 
@@ -385,7 +467,7 @@ for (const id of Object.keys(snapshot.routes).sort((a, b) => a.localeCompare(b, 
 }
 route.addEventListener("change", render);
 document.querySelectorAll('input[name="level"]').forEach(input => input.addEventListener("change", render));
-for (const id of ["route-chart", "bunching"]) {
+for (const id of ["route-chart", "bunching", "prediction-routes"]) {
   byId(id).addEventListener("click", event => {
     const button = event.target.closest("[data-route]");
     if (button) {

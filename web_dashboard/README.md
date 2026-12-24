@@ -2,7 +2,7 @@
 
 From the project root, run `python3 -m http.server 8765 --bind 127.0.0.1 --directory web_dashboard/dist` and open [the local dashboard](http://127.0.0.1:8765/). It uses static HTML, CSS, JavaScript, and an aggregate snapshot.
 
-The snapshot uses pings collected on November 6, 2026 from 11:00 to 14:00 Eastern time. It comes from the same dbt outputs as the Power BI report. The route filter applies across the dashboard. The quality filter changes on-time performance and stop results. The headway extract uses Moderate quality observations.
+The snapshot uses pings collected on November 6, 2026 from 11:00 to 14:00 Eastern time. It comes from the same dbt outputs as the Power BI report. The route filter applies across the dashboard. The quality filter changes on-time performance and stop results. The headway and prediction extracts use Moderate quality observations.
 
 To rebuild the same dashboard snapshot from the pipeline output, run these commands from the project root.
 

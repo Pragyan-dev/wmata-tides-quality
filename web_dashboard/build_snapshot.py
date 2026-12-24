@@ -12,6 +12,8 @@ HERE = Path(__file__).resolve().parent
 EXPORTS = HERE.parent / "data" / "powerbi"
 WAREHOUSE = EXPORTS.parent / "warehouse.duckdb"
 LEVELS = ("loose", "moderate", "strict")
+PHASES = ("before_start", "under_way")
+MINUTES = ("0-3", "3-6", "6-12", "12-30")
 
 
 def rows(exports, name):
@@ -76,6 +78,30 @@ def route_shapes(warehouse, route_ids, service_dates):
     return shapes
 
 
+def prediction_counts(records):
+    """Prediction, accurate, and early counts by route, phase, and minutes before arrival,
+    and by route and hour. Two small lists instead of every combination, to keep the page light."""
+    by_minutes = defaultdict(lambda: [0] * 3)
+    by_hour = defaultdict(lambda: [0] * 3)
+    for row in records:
+        route = row["route_id"]
+        phase = PHASES.index(row["trip_phase"])
+        minutes = MINUTES.index(row["minutes_before_arrival"])
+        values = [
+            int(row[name]) for name in ("predictions", "accurate_predictions", "early_predictions")
+        ]
+        for counts in (
+            by_minutes[(route, phase, minutes)],
+            by_hour[(route, int(row["scheduled_hour"]))],
+        ):
+            for i, value in enumerate(values):
+                counts[i] += value
+    return (
+        [[*key, *counts] for key, counts in sorted(by_minutes.items())],
+        [[*key, *counts] for key, counts in sorted(by_hour.items())],
+    )
+
+
 def build_snapshot(exports=EXPORTS, warehouse=WAREHOUSE):
     """Publish counts and public stop coordinates, without individual trip or ping records."""
     timepoints = defaultdict(lambda: [0] * 10)
@@ -119,8 +145,12 @@ def build_snapshot(exports=EXPORTS, warehouse=WAREHOUSE):
             median(float(row["headway_ratio"]) for row in group if row["headway_ratio"]),
         ]
 
+    predictions, prediction_hours = prediction_counts(rows(exports, "prediction_accuracy"))
+
     stop_ids = {key[1] for key in timepoints}
-    route_ids = ({key[0] for key in timepoints} | set(headways)) - {""}
+    route_ids = (
+        {key[0] for key in timepoints} | set(headways) | {row[0] for row in predictions}
+    ) - {""}
     return {
         "routes": {
             row["route_id"]: row["route_long_name"]
@@ -135,6 +165,8 @@ def build_snapshot(exports=EXPORTS, warehouse=WAREHOUSE):
         },
         "timepoints": [[*key, *counts] for key, counts in timepoints.items()],
         "headways": headway_counts,
+        "predictions": predictions,
+        "predictionHours": prediction_hours,
         "checks": [
             [
                 row["route_id"],
