@@ -6,12 +6,12 @@
   <meta name="description" content="Explore how data quality affects measured on-time performance for WMATA buses.">
   <meta name="theme-color" content="#172b42">
   <title>WMATA Bus Reliability Dashboard</title>
-  <link rel="stylesheet" href="style.css?v=6">
-  <script defer src="snapshot.js?v=6"></script>
+  <link rel="stylesheet" href="style.css?v=8">
+  <script defer src="snapshot.js?v=7"></script>
   <script defer src="basemap.js"></script>
   <script defer src="street-map.js"></script>
   <script defer src="map-navigation.js?v=6"></script>
-  <script defer src="dashboard.js?v=7"></script>
+  <script defer src="dashboard.js?v=9"></script>
 </head>
 <body>
   <a class="skip" href="#dashboard">Skip to dashboard</a>
@@ -30,9 +30,10 @@
   <div class="intro">
     <div class="wrap intro-inner">
       <div>
-        <p class="overline">Washington, DC region</p>
-        <h1>Metrobus performance</h1>
-        <p class="intro-note">How does the quality of the public bus feed affect measured on-time performance?</p>
+        <p class="overline">Metrobus · Washington, DC region</p>
+        <h1>Does data quality change the on-time numbers?</h1>
+        <p class="answer" id="answer"></p>
+        <p class="intro-note" id="answer-note"></p>
       </div>
       <div class="window">
         <span class="overline">Data collected</span>
@@ -45,6 +46,7 @@
       <a href="#stops">Stop map</a>
       <a href="#schedule">Schedule adherence</a>
       <a href="#headways">Bus spacing</a>
+      <a href="#predictions">Arrival predictions</a>
       <a href="#quality">Data quality</a>
       <a href="#method">Methodology</a>
     </nav>
@@ -66,7 +68,7 @@
     <div class="workbench">
       <section id="stops" class="panel map-panel" aria-labelledby="stops-title">
         <div class="panel-heading">
-          <div><h2 id="stops-title">Route and stop map</h2><p>Choose a route to see its scheduled path. Select a stop for its on-time rate. Larger dots have more eligible observations.</p></div>
+          <div><h2 id="stops-title">Route and stop map</h2><p>Choose a route to see its scheduled path. Select a stop for its on-time rate. Larger dots had more bus visits counted.</p></div>
           <span class="map-count" id="map-count"></span>
         </div>
         <div class="map-tools" role="group" aria-label="Map controls">
@@ -89,7 +91,7 @@
       <div class="inspector">
         <section id="quality" class="panel quality-panel" aria-labelledby="quality-title">
           <div class="panel-heading">
-            <div><h2 id="quality-title">Impact of quality filters</h2><p>Eligible timepoints and on-time rates for each filter.</p></div>
+            <div><h2 id="quality-title">Impact of quality filters</h2><p>Timepoints kept and on-time rate at each filter level.</p></div>
           </div>
           <div id="sensitivity"></div>
           <p class="callout" id="quality-insight" aria-live="polite"></p>
@@ -112,14 +114,16 @@
     </div>
 
     <section id="schedule" class="report-section" aria-labelledby="performance-title">
-      <div class="section-head"><h2 id="performance-title">Schedule adherence</h2><p>Measured at scheduled timepoints.</p></div>
+      <div class="section-head"><h2 id="performance-title">Schedule adherence</h2><p>Measured at timepoints, the stops where the schedule sets an exact time.</p></div>
       <div class="panels">
         <article class="panel">
-          <div class="panel-heading"><div><h3>On time by scheduled hour</h3><p>Hours at the collection boundaries have fewer observations.</p></div></div>
+          <div class="panel-heading"><div><h3>When do buses run early or late?</h3><p>Share of timepoints by scheduled hour. The rest were on time.</p></div></div>
           <div id="hour-chart"></div>
+          <div class="legend"><span class="late">Late, over 7 minutes</span><span class="early">Early, over 2 minutes</span></div>
+          <p id="hour-detail" class="chart-detail"></p>
         </article>
         <article class="panel">
-          <div class="panel-heading"><div><h3>Schedule outcomes by route</h3><p>Up to eight routes with the most eligible observations.</p></div></div>
+          <div class="panel-heading"><div><h3>Schedule outcomes by route</h3><p>Up to eight routes with the most timepoints counted.</p></div></div>
           <div id="route-chart"></div>
           <div class="legend"><span class="on-time">On time</span><span class="early">Early</span><span class="late">Late</span></div>
         </article>
@@ -133,19 +137,57 @@
       <details class="headway-notes">
         <summary>How the spacing metrics work</summary>
         <p>For frequent service, the limit is the scheduled gap plus 15%, rounded up to the next whole minute. A gap can be short enough to count as bunching and still be below the limit.</p>
+        <p>Two buses are bunched when they leave less than 2 minutes apart, whichever leaves first.</p>
         <p>To get the typical gap, we divide each measured gap by its scheduled gap and take the middle result.</p>
       </details>
       <article id="headway-comparison" class="panel">
-        <div class="panel-heading"><div><h3>Which routes bunch more often?</h3><p>Each dot is one route. Higher dots show more bunching. Dots farther right have more measured gaps.</p></div></div>
-        <div id="scatter"></div>
-        <p id="scatter-detail" class="chart-detail" aria-live="polite"></p>
+        <div class="panel-heading"><div><h3>Which routes bunch most often?</h3><p id="bunching-note"></p></div></div>
+        <div id="bunching"></div>
+      </article>
+    </section>
+
+    <section id="predictions" class="report-section" aria-labelledby="predictions-title">
+      <div class="section-head"><h2 id="predictions-title">Arrival predictions</h2><p id="predictions-scope"></p></div>
+      <p class="headway-intro">WMATA's feed predicts when each bus will reach each stop. We compare those predictions with when the bus arrived, using WMATA's own rule for what counts as accurate.</p>
+      <div id="prediction-kpis" class="kpis headway-kpis" aria-live="polite"></div>
+      <details class="headway-notes">
+        <summary>How predictions are scored</summary>
+        <p>We check the feed every 30 seconds and score each prediction made in the last 30 minutes before the bus arrived. The allowed error shrinks as the bus gets closer.</p>
+        <table class="rule-table">
+          <thead><tr><th scope="col">Minutes before arrival</th><th scope="col">Bus may come sooner by</th><th scope="col">Bus may come later by</th></tr></thead>
+          <tbody>
+            <tr><td>0–3</td><td>1 min</td><td>1 min</td></tr>
+            <tr><td>3–6</td><td>1.5 min</td><td>2 min</td></tr>
+            <tr><td>6–12</td><td>2.5 min</td><td>3.5 min</td></tr>
+            <tr><td>12–30</td><td>4 min</td><td>6 min</td></tr>
+          </tbody>
+        </table>
+        <p>Arrival times are our estimates from bus positions, while WMATA uses its internal records, so the two rates are close but not identical measures. A bus that never showed up is not scored, and neither is a trip's first stop, where the feed predicts a departure.</p>
+        <p><a href="https://www.wmata.com/content/dam/wmata-com/about/records/SER%20Definitions.pdf">WMATA's definition ↗</a></p>
+      </details>
+      <div class="panels">
+        <article class="panel">
+          <div class="panel-heading"><div><h3>Accuracy by minutes before arrival</h3><p>Predictions made before and after the bus leaves its first stop.</p></div></div>
+          <div id="prediction-minutes"></div>
+          <div class="legend"><span class="on-time">Accurate</span><span class="early">Bus came too soon</span><span class="late">Bus came too late</span></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h3>When are predictions wrong?</h3><p>Share of predictions by the hour the bus was due. The rest were accurate.</p></div></div>
+          <div id="prediction-hours"></div>
+          <div class="legend"><span class="late">Bus came too late</span><span class="early">Bus came too soon</span></div>
+          <p id="prediction-hour-detail" class="chart-detail"></p>
+        </article>
+      </div>
+      <article id="prediction-comparison" class="panel">
+        <div class="panel-heading"><div><h3>Which routes have the least accurate predictions?</h3><p id="prediction-routes-note"></p></div></div>
+        <div id="prediction-routes"></div>
       </article>
     </section>
 
     <section id="quality-checks" class="report-section" aria-labelledby="checks-title">
-      <div class="section-head"><h2 id="checks-title">Data quality checks</h2><p>Counts and rates use the denominator for each check.</p></div>
+      <div class="section-head"><h2 id="checks-title">Data quality checks</h2><p>A flag marks data to treat with care. It does not always mean the data is wrong.</p></div>
       <div class="panel checks-panel">
-        <div class="panel-heading"><div><h3>Most frequently flagged checks</h3><p>Checks are ranked by the share of observations flagged.</p></div></div>
+        <div class="panel-heading"><div><h3>Most frequently flagged checks</h3><p>Ranked by the share of records flagged.</p></div></div>
         <div id="check-table"></div>
       </div>
     </section>
@@ -154,9 +196,9 @@
       <div class="section-head"><h2 id="method-title">Methodology and limitations</h2></div>
       <div class="method-grid">
         <div><h3>From pings to events</h3><p>The pipeline converts WMATA GTFS-Realtime observations to TIDES tables. It projects vehicle locations onto route shapes and interpolates stop events between pings.</p></div>
-        <div><h3>Schedule adherence</h3><p>Timepoint departures count as on time from 2 minutes early to 7 minutes late. The last timepoint uses arrival, with a 7-minute late bound. Coverage is the share of represented timepoints with an inferred event.</p></div>
+        <div><h3>Schedule adherence</h3><p>Timepoint departures count as on time from 2 minutes early to 7 minutes late. The last timepoint uses arrival, with a 7-minute late bound. Some timepoints have no measured time because the feed had too few positions near the stop.</p></div>
         <div><h3>What the feed misses</h3><p>A public real-time feed is a stand-in for an agency's internal AVL data, which is what TIDES is designed for. Missing pings, GPS drift and the collection boundaries can affect the estimates.</p></div>
-        <div><h3>Spacing between buses</h3><p>Bunching means a gap under 2 minutes between consecutive scheduled buses at the same route, direction and timepoint, including overtaking. Frequent service has scheduled gaps of 12 minutes or less.</p></div>
+        <div><h3>Spacing between buses</h3><p>Bunching means that two buses scheduled one after the other, on the same route and direction, left a timepoint less than 2 minutes apart. Frequent service has scheduled gaps of 12 minutes or less.</p></div>
       </div>
       <div class="method-links">
         <a href="https://github.com/Pragyan-dev/wmata-tides-quality/blob/main/docs/METHODOLOGY.md">Full methodology ↗</a>
