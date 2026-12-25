@@ -14,7 +14,9 @@
 -- trip_phase comes from the feed, not from inferred times. WMATA lists a trip's first
 -- stop until the bus leaves it, so a poll that still lists it is 'before_start'.
 
-with updates as (
+-- updates is read twice. Without `not materialized`, DuckDB writes a full day of
+-- predictions to temporary files first.
+with updates as not materialized (
     select
         fetch_ts_utc,
         strptime(start_date, '%Y%m%d')::date as service_date,
