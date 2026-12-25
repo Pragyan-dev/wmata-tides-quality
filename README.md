@@ -23,9 +23,10 @@ and every dbt test passed. The page shows the date its data covers.
 
 ## Project video
 
-[Watch the 23-second demo](https://pragyan-dev.github.io/wmata-tides-quality/media/wmata-project-demo.mp4)
+https://github.com/user-attachments/assets/7912eac9-666d-40ba-bd6f-8f0c21afcec5
 
-<a href="https://pragyan-dev.github.io/wmata-tides-quality/media/wmata-project-demo.mp4"><img src="https://pragyan-dev.github.io/wmata-tides-quality/media/wmata-project-demo.jpg" alt="Preview showing WMATA bus positions across the Washington region" width="560"></a>
+*Every number in the video comes from this project. The first ranking covers 11:00 AM to 2:00 PM on
+November 6, 2026. The last one covers the full service day of December 23, 2026.*
 
 ## What it does
 
