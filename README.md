@@ -26,7 +26,8 @@ and every dbt test passed. The page shows the date its data covers.
 https://github.com/user-attachments/assets/7912eac9-666d-40ba-bd6f-8f0c21afcec5
 
 *Every number in the video comes from this project. The first ranking covers 11:00 AM to 2:00 PM on
-November 6, 2026. The last one covers the full service day of December 23, 2026.*
+November 6, 2026. The last one covers the full service day of December 23, 2026. On December 24 the
+D40 came 55th, or 72nd after the strict filter, so one day is not enough to rank routes.*
 
 ## What it does
 
